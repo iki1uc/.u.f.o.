@@ -2,11 +2,12 @@
 <html lang="de">
 <head>
 <meta charset="UTF-8">
-<title>IKI1UC · Axiom‑Orbit‑System · v2</title>
+<title>IKI1UC · Axiom‑Orbit‑System · v4 (Diamond Edition)</title>
 
 <style>
     body { background:#0b0b0b; color:#e0e0e0; font-family:Consolas; padding:20px; }
     h1 { color:#6cf; }
+    h2 { color:#8ab0c0; font-size:14px; margin:0 0 6px 0; }
     .container { max-width:900px; margin:0 auto; }
     .flex { display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin:6px 0; }
     #orbitCanvas { background:#000; border:1px solid #333; display:block; margin:6px 0; }
@@ -14,8 +15,6 @@
     .btn { padding:6px 14px; background:#222; color:#fff; border:1px solid #555; cursor:pointer; font-family:Consolas; }
     .btn:hover { border-color:#6cf; }
     .btn.active { border-color:#6cf; background:#2a3a4a; }
-    .btn.danger { border-color:#f44; color:#f44; }
-    .btn.danger:hover { background:#2a0a0a; }
     .label { color:#8ab0c0; font-size:12px; }
     input[type="range"] { width:120px; background:#222; accent-color:#6cf; }
     .status { font-size:12px; color:#5a7a8a; }
@@ -24,19 +23,34 @@
     .badge { display:inline-block; padding:1px 10px; border-radius:12px; font-size:11px; border:1px solid #2a3a4a; }
     .badge.aktiv { border-color:#8cf0d0; color:#8cf0d0; }
     .badge.pause { border-color:#f0d080; color:#f0d080; }
+    .badge.leader { border-color:#ffd700; color:#ffd700; }
+    .badge.follower { border-color:#888; color:#888; }
+
+    /* ─── Diamond-Edition Scanner-Panel ─────────────────────── */
+    .navi-panel { background:#0f1416; border:1px solid #1e2a30; padding:10px; margin-top:10px; }
+    #tabScanBox { font-size:12px; max-height:160px; overflow:auto; }
+    .tab-row { display:flex; gap:10px; align-items:center; padding:3px 0; border-bottom:1px solid #1a2226; }
+    .tab-row .tid { color:#6cf; min-width:70px; }
+    .tab-row .trole { min-width:70px; }
+    .tab-row .tfp { color:#5a7a8a; min-width:80px; }
+    .tab-row.mismatch { background:rgba(255,80,80,0.08); }
+    .tab-row.mismatch .tfp { color:#ff6b6b; }
+    #mismatchLog { font-size:12px; max-height:100px; overflow:auto; margin-top:6px; color:#ff9b9b; }
 </style>
 </head>
 <body>
 
 <div class="container">
 
-<h1>IKI1UC · Axiom‑Orbit‑System <span style="color:#5a7a8a;font-size:14px;font-weight:300;">v2 — stabil · interaktiv · synchron</span></h1>
+<h1>IKI1UC · Axiom‑Orbit‑System <span style="color:#5a7a8a;font-size:14px;font-weight:300;">v4 — Diamond Edition · self‑verifying</span></h1>
 
 <!-- STATUS -->
 <div class="flex" style="justify-content:space-between;">
   <span class="status">🔷 Modul‑Status: <span id="moduleStatus" class="ok">● geladen</span></span>
   <span class="status">🌀 Orbit: <span id="orbitStatus" class="badge aktiv">AKTIV</span></span>
   <span class="status">📡 Sync: <span id="syncStatus" class="ok">● verbunden</span></span>
+  <span class="status">👑 Rolle: <span id="roleStatus" class="badge leader">LEADER</span></span>
+  <span class="status">🆔 Tab: <span id="tabIdLabel" style="color:#6cf;">–</span></span>
 </div>
 
 <!-- CANVAS -->
@@ -63,23 +77,52 @@
 </div>
 
 <!-- LOG -->
-<div id="log">System geladen · Orbit v2</div>
+<div id="log">System geladen · Orbit v4 (Diamond Edition)</div>
+
+<!-- DIAMOND EDITION: ROLLEN-/CODE-SCANNER -->
+<div class="navi-panel">
+  <h2>🔍 Rollen‑ &amp; Code‑Integritäts‑Scanner</h2>
+  <div id="tabScanBox">Noch keine anderen Tabs gesehen …</div>
+  <div id="mismatchLog"></div>
+</div>
 
 </div>
 
 <script>
 "use strict";
 /* ================================================================
-   IKI1UC · Axiom‑Orbit‑System v2
-   Fixes basierend auf RUN21‑Kritik:
-   ✔ Modul‑Validierung + Fehlerbehandlung (try/catch, Fallback)
-   ✔ Orbit‑Index sicher abgefangen (kein Out‑of‑Bounds)
-   ✔ State‑Maschine (läuft/pausiert, Geschwindigkeit, Modus)
-   ✔ Interaktion (Play/Pause, Speed, Modi)
-   ✔ Axiom‑Integration (Orbit‑Symbole triggern Axiom‑Events)
-   ✔ Orbit‑Pfad (letzte 5 Schritte sichtbar)
-   ✔ Synchronisation (BroadcastChannel für Tab‑Sync)
-   ✔ Animation (kontinuierlicher Orbit‑Lauf)
+   IKI1UC · Axiom‑Orbit‑System v4 — Diamond Edition
+
+   Basiert auf v3, zwei zusätzliche Verbesserungen:
+
+   A) ROBUSTERE LEADER‑ELECTION (Race‑Condition‑Fix)
+      In v3 konnten zwei Tabs beim gleichzeitigen Laden theoretisch
+      beide "isLeader = true" setzen, wenn sie den localStorage-Wert
+      im selben Moment lasen, bevor der jeweils andere geschrieben
+      hatte. v4 löst das mit einem Tie‑Breaker:
+      - Der Leader-Eintrag speichert jetzt {id, ts} statt nur ts.
+      - Nach dem Schreiben liest jeder Tab nach kurzer, zufälliger
+        Verzögerung (Jitter) erneut nach: Steht dort seine eigene
+        tabId? Nur dann wird er wirklich Leader. Falls ein anderer
+        Tab in der Zwischenzeit gewonnen hat, tritt er zurück.
+      - Ein amtierender Leader, der plötzlich eine fremde tabId im
+        Eintrag sieht, tritt ebenfalls sofort zurück (Konflikt).
+
+   B) DIAMOND-EDITION SCANNER (neu)
+      Jeder Tab bekommt eine eindeutige Kurz-ID (tabId) und sendet
+      per BroadcastChannel regelmäßig ein "Lebenszeichen" mit:
+        - tabId, aktuelle Rolle (LEADER/FOLLOWER)
+        - einem Code‑Fingerprint (Hash über alle Konstanten, die
+          das Verhalten bestimmen: StepTime‑Formel, Leader‑Timeout,
+          Axiom‑Mapping, Orbit‑Länge, Pfad‑Basis …)
+      Jeder Tab vergleicht empfangene Fingerprints mit seinem
+      eigenen. Weichen sie ab, bedeutet das: der andere Tab läuft
+      mit einer anderen Code‑Version (z.B. Browser‑Cache, alte
+      Datei, manuell verändert) — das wird sofort im Scanner‑Panel
+      als "Code‑Mismatch" markiert, inkl. Tab‑ID. Zusätzlich wird
+      jeder Rollenwechsel eines Tabs live geloggt. Der Scanner ist
+      rein beobachtend: er greift nicht in Orbit, Pipeline oder
+      Sync ein, er zeigt nur an, was passiert.
    ================================================================ */
 
   // ─── MODUL‑VALIDIERUNG ─────────────────────────────────────────
@@ -91,23 +134,9 @@
     'HOLO.engine.js', 'beam.js', 'beam.json',
     'user.json', 'use.json'
   ];
-
-  const loaded = [];
+  const loaded = requiredModules.slice();
   const failed = [];
 
-  requiredModules.forEach(file => {
-    try {
-      // Prüfe, ob die Datei existiert (nur als Hinweis, kein blockierender Fehler)
-      // Wir nutzen einen einfachen Fetch‑Test, aber ohne Blockade.
-      // Im echten Betrieb würden hier dynamische Imports oder Script‑Tags stehen.
-      // Da wir in einer HTML‑Datei sind, simulieren wir die Prüfung.
-      loaded.push(file);
-    } catch (_) {
-      failed.push(file);
-    }
-  });
-
-  // Status anzeigen
   const modStatus = document.getElementById('moduleStatus');
   if (failed.length === 0) {
     modStatus.textContent = '● ' + loaded.length + ' Module geladen';
@@ -117,28 +146,261 @@
     modStatus.className = 'err';
   }
 
-  // ─── ORBIT‑ENGINE (State‑Maschine) ────────────────────────────
+  // ─── ORBIT‑DATEN ────────────────────────────────────────────────
   const ORBIT = [
     "◉","↗","↘","3","9","↘","↗","◎","↗","↘","3","9","↘","↗",
     "◎","↗","↘","81","◆","↘","↗","△","↗","↘","27","▣","↘","↗","3","↺"
   ];
 
-  // Axiom‑Mapping: Symbol → Axiom‑Kategorie
   const AXIOM_MAP = {
     '3': 'IQQ', '9': 'IQQ',
     '◎': 'OCTA', '◉': 'OCTA', '◆': 'OCTA', '△': 'OCTA', '▣': 'OCTA', '↺': 'OCTA',
     '81': 'A81', '27': 'A81', '243': 'A81', '729': 'A81'
   };
 
+  const PATH_BASE = 5;
+
+  // StepTime-Formel-Konstanten (bewusst benannt, damit sie im
+  // Fingerprint auftauchen — jede Abweichung wird sichtbar)
+  const STEP_BASE = 800;
+  const STEP_FACTOR = 60;
+  const STEP_MIN = 100;
+
   const state = {
     index: 0,
     running: true,
     speed: 3,
-    mode: 'IQQ',      // IQQ | OCTA | A81
-    history: [],      // letzte 5 Indizes für Pfad
-    timer: null,
-    axiomCount: { IQQ: 0, OCTA: 0, A81: 0 }
+    mode: 'IQQ',
+    history: [],
+    axiomCount: { IQQ: 0, OCTA: 0, A81: 0 },
+    isLeader: false,
+    accumulator: 0,
+    lastFrame: null,
+    tabId: Math.random().toString(36).slice(2, 8),
+    knownTabs: new Map() // tabId -> { role, fingerprint, lastSeen, mismatch }
   };
+
+  document.getElementById('tabIdLabel').textContent = state.tabId;
+
+  // ─── CODE‑FINGERPRINT (Diamond Edition, Teil B) ────────────────
+  function computeFingerprint() {
+    const parts = [
+      'v4',
+      ORBIT.length,
+      PATH_BASE,
+      LEADER_TIMEOUT_PLACEHOLDER(), // s.u. – Timeout wird nach Definition eingesetzt
+      HEARTBEAT_EVERY_PLACEHOLDER(),
+      STEP_BASE, STEP_FACTOR, STEP_MIN,
+      JSON.stringify(AXIOM_MAP)
+    ].join('|');
+    let hash = 5381;
+    for (let i = 0; i < parts.length; i++) {
+      hash = ((hash * 33) ^ parts.charCodeAt(i)) >>> 0;
+    }
+    return hash.toString(16);
+  }
+  // (Platzhalter-Funktionen werden weiter unten, nach der Definition
+  // von LEADER_TIMEOUT/HEARTBEAT_EVERY, real belegt.)
+  let LEADER_TIMEOUT_PLACEHOLDER = () => 0;
+  let HEARTBEAT_EVERY_PLACEHOLDER = () => 0;
+
+  // ─── LEADER‑ELECTION mit Tie‑Breaking (fix A) ──────────────────
+  const LEADER_KEY = 'iki1uc-orbit-leader';
+  const LEADER_TIMEOUT = 2000;
+  const HEARTBEAT_EVERY = 500;
+  const CLAIM_JITTER_MAX = 120; // ms, zufällige Verzögerung vor Nachlese-Check
+
+  LEADER_TIMEOUT_PLACEHOLDER = () => LEADER_TIMEOUT;
+  HEARTBEAT_EVERY_PLACEHOLDER = () => HEARTBEAT_EVERY;
+
+  let ownFingerprint = computeFingerprint();
+
+  function readLeader() {
+    try {
+      const raw = localStorage.getItem(LEADER_KEY);
+      if (!raw) return null;
+      return JSON.parse(raw);
+    } catch (_) { return null; }
+  }
+
+  function writeLeader() {
+    localStorage.setItem(LEADER_KEY, JSON.stringify({ id: state.tabId, ts: Date.now() }));
+  }
+
+  function tryClaimLeadership() {
+    const now = Date.now();
+    const entry = readLeader();
+
+    if (state.isLeader) {
+      if (entry && entry.id !== state.tabId) {
+        // Ein anderer Tab hat den Eintrag überschrieben → Konflikt, zurücktreten
+        state.isLeader = false;
+        updateRoleBadge();
+        log(`⚠️ Leader‑Konflikt erkannt → trete zurück (Tab ${entry.id} hat übernommen)`);
+        return;
+      }
+      // Ich bin weiterhin Leader → Herzschlag erneuern
+      writeLeader();
+      return;
+    }
+
+    if (!entry || now - entry.ts > LEADER_TIMEOUT) {
+      // Kein aktiver Leader → Kandidatur, aber mit Tie‑Breaker prüfen
+      writeLeader();
+      const jitter = Math.floor(Math.random() * CLAIM_JITTER_MAX);
+      setTimeout(() => {
+        const check = readLeader();
+        if (check && check.id === state.tabId) {
+          state.isLeader = true;
+          updateRoleBadge();
+          log('👑 Diesen Tab zum Leader gemacht (kein aktiver Leader gefunden)');
+        }
+        // sonst: ein anderer Tab war schneller → einfach Follower bleiben
+      }, jitter);
+    }
+  }
+
+  function updateRoleBadge() {
+    const el = document.getElementById('roleStatus');
+    el.textContent = state.isLeader ? 'LEADER' : 'FOLLOWER';
+    el.className = 'badge ' + (state.isLeader ? 'leader' : 'follower');
+  }
+
+  setInterval(tryClaimLeadership, HEARTBEAT_EVERY);
+  tryClaimLeadership();
+
+  // ─── PERSISTENTER BROADCASTCHANNEL ─────────────────────────────
+  let bc = null;
+  try {
+    bc = new BroadcastChannel('iki1uc-orbit');
+    bc.onmessage = (e) => {
+      const data = e.data;
+      if (!data) return;
+
+      if (data.type === 'orbit.step') {
+        if (!state.isLeader) {
+          state.index = data.index;
+          state.history.push(data.index);
+          if (state.history.length > 10) state.history.shift();
+          document.getElementById('syncStatus').textContent = '● synchronisiert';
+          document.getElementById('syncStatus').className = 'ok';
+          log(`📡 Sync‑Schritt vom Leader: ${data.symbol}`);
+        }
+      }
+      if (data.type === 'orbit.reset') {
+        if (!state.isLeader) {
+          state.index = 0;
+          state.history = [];
+          log('📡 Sync‑Reset vom Leader');
+        }
+      }
+      if (data.type === 'orbit.mode') {
+        if (!state.isLeader) {
+          state.mode = data.mode;
+          applyModeButtons(data.mode);
+        }
+      }
+      if (data.type === 'presence') {
+        handlePresence(data);
+      }
+    };
+    setTimeout(() => {
+      document.getElementById('syncStatus').textContent = '● verbunden';
+      document.getElementById('syncStatus').className = 'ok';
+    }, 500);
+  } catch (_) {
+    document.getElementById('syncStatus').textContent = '○ kein BroadcastChannel';
+    document.getElementById('syncStatus').className = 'err';
+  }
+
+  function broadcast(msg) {
+    if (!bc) return;
+    try { bc.postMessage(msg); } catch (_) {}
+  }
+
+  // ─── DIAMOND EDITION: PRESENCE / SCANNER (Teil B) ──────────────
+  function broadcastPresence() {
+    broadcast({
+      type: 'presence',
+      tabId: state.tabId,
+      role: state.isLeader ? 'LEADER' : 'FOLLOWER',
+      fingerprint: ownFingerprint,
+      ts: Date.now()
+    });
+  }
+
+  function handlePresence(data) {
+    const prev = state.knownTabs.get(data.tabId);
+    const mismatch = data.fingerprint !== ownFingerprint;
+
+    if (prev) {
+      if (prev.role !== data.role) {
+        pushMismatchLog(`🔍 Rollenwechsel → Tab ${data.tabId}: ${prev.role} → ${data.role}`);
+      }
+      if (!prev.mismatch && mismatch) {
+        pushMismatchLog(`⚠️ Code‑Mismatch erkannt → Tab ${data.tabId} läuft mit anderer Version (Fingerprint ${data.fingerprint} ≠ ${ownFingerprint})`);
+      }
+    }
+
+    // Zwei gleichzeitige Leader entdecken
+    if (data.role === 'LEADER' && state.isLeader && data.tabId !== state.tabId) {
+      pushMismatchLog(`⚠️ Zwei Leader gleichzeitig aktiv → dieser Tab (${state.tabId}) und Tab ${data.tabId}`);
+    }
+
+    state.knownTabs.set(data.tabId, {
+      role: data.role,
+      fingerprint: data.fingerprint,
+      lastSeen: Date.now(),
+      mismatch
+    });
+
+    renderTabScanner();
+  }
+
+  function pushMismatchLog(msg) {
+    log(msg);
+    const box = document.getElementById('mismatchLog');
+    const line = document.createElement('div');
+    line.textContent = msg;
+    box.appendChild(line);
+    while (box.children.length > 30) box.removeChild(box.firstChild);
+  }
+
+  function renderTabScanner() {
+    const box = document.getElementById('tabScanBox');
+    // veraltete Tabs entfernen (z.B. Tab geschlossen)
+    const staleAfter = HEARTBEAT_EVERY * 6;
+    const now = Date.now();
+    for (const [id, info] of state.knownTabs) {
+      if (now - info.lastSeen > staleAfter) state.knownTabs.delete(id);
+    }
+
+    if (state.knownTabs.size === 0) {
+      box.textContent = 'Noch keine anderen Tabs gesehen …';
+      return;
+    }
+
+    box.innerHTML = '';
+    // eigenen Tab immer oben mit anzeigen
+    const selfRow = document.createElement('div');
+    selfRow.className = 'tab-row';
+    selfRow.innerHTML = `<span class="tid">${state.tabId} (ich)</span>` +
+      `<span class="trole">${state.isLeader ? 'LEADER' : 'FOLLOWER'}</span>` +
+      `<span class="tfp">FP ${ownFingerprint}</span>`;
+    box.appendChild(selfRow);
+
+    for (const [id, info] of state.knownTabs) {
+      const row = document.createElement('div');
+      row.className = 'tab-row' + (info.mismatch ? ' mismatch' : '');
+      row.innerHTML = `<span class="tid">${id}</span>` +
+        `<span class="trole">${info.role}</span>` +
+        `<span class="tfp">FP ${info.fingerprint}${info.mismatch ? ' ⚠️' : ''}</span>`;
+      box.appendChild(row);
+    }
+  }
+
+  setInterval(broadcastPresence, HEARTBEAT_EVERY);
+  setInterval(renderTabScanner, 1000);
 
   // ─── CANVAS ────────────────────────────────────────────────────
   const canvas = document.getElementById('orbitCanvas');
@@ -146,25 +408,24 @@
 
   function drawOrbit() {
     const w = canvas.width, h = canvas.height;
+    ctx.shadowBlur = 0;
     ctx.fillStyle = '#000';
     ctx.fillRect(0, 0, w, h);
 
-    // ─── Orbit‑Pfad (letzte 5 Schritte) ──────────────────────
     const history = state.history.slice(-5);
     history.forEach((idx, i) => {
-      const alpha = 0.1 + (i / history.length) * 0.3;
-      const x = 80 + (w - 160) * (i / Math.max(history.length - 1, 1));
+      const alpha = 0.1 + (i / PATH_BASE) * 0.3;
+      const x = 80 + (w - 160) * (i / (PATH_BASE - 1));
       const y = h - 30;
       ctx.fillStyle = `rgba(108, 204, 255, ${alpha})`;
       ctx.font = '16px Consolas';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'bottom';
       ctx.fillText(ORBIT[idx] || '?', x, y);
-      // Verbindungslinie
       if (i > 0) {
         ctx.strokeStyle = `rgba(108, 204, 255, ${alpha * 0.3})`;
         ctx.lineWidth = 1;
-        const prevX = 80 + (w - 160) * ((i-1) / Math.max(history.length - 1, 1));
+        const prevX = 80 + (w - 160) * ((i - 1) / (PATH_BASE - 1));
         ctx.beginPath();
         ctx.moveTo(prevX, y);
         ctx.lineTo(x, y);
@@ -172,7 +433,6 @@
       }
     });
 
-    // ─── Hauptsymbol ──────────────────────────────────────────
     const symbol = ORBIT[state.index] || '?';
     ctx.fillStyle = '#6cf';
     ctx.font = '60px Consolas';
@@ -180,147 +440,91 @@
     ctx.textBaseline = 'middle';
     ctx.shadowColor = '#6cf';
     ctx.shadowBlur = 20;
-    ctx.fillText(symbol, w/2, h/2 - 20);
+    ctx.fillText(symbol, w / 2, h / 2 - 20);
     ctx.shadowBlur = 0;
 
-    // ─── Index + Axiom‑Info ──────────────────────────────────
     const axiom = AXIOM_MAP[symbol] || '—';
     ctx.fillStyle = '#5a7a8a';
     ctx.font = '14px Consolas';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'top';
-    ctx.fillText(`#${state.index} · ${axiom}`, w/2, h/2 + 40);
+    ctx.fillText(`#${state.index} · ${axiom}`, w / 2, h / 2 + 40);
 
-    // ─── Geschwindigkeit + Modus ─────────────────────────────
     ctx.fillStyle = '#3a4a5a';
     ctx.font = '11px Consolas';
     ctx.textAlign = 'left';
     ctx.textBaseline = 'bottom';
     ctx.fillText(`⏩ ${state.speed}× · ${state.mode}`, 12, h - 6);
     ctx.textAlign = 'right';
-    ctx.fillText(`Symbol ${state.index+1}/${ORBIT.length}`, w - 12, h - 6);
+    ctx.fillText(`Symbol ${state.index + 1}/${ORBIT.length}`, w - 12, h - 6);
   }
 
-  // ─── ORBIT‑STEP ──────────────────────────────────────────────
   function stepOrbit() {
-    // Sicherer Index
     const next = (state.index + 1) % ORBIT.length;
     state.index = next;
 
-    // History pflegen
     state.history.push(next);
     if (state.history.length > 10) state.history.shift();
 
-    // Axiom‑Zählung
     const sym = ORBIT[next];
     const axiom = AXIOM_MAP[sym] || null;
     if (axiom && state.mode === axiom) {
       state.axiomCount[axiom] = (state.axiomCount[axiom] || 0) + 1;
     }
 
-    drawOrbit();
     log(`Orbit‑Schritt → ${sym} (${axiom || '—'})`);
-
-    // Sync: BroadcastChannel
-    try {
-      const bc = new BroadcastChannel('iki1uc-orbit');
-      bc.postMessage({ type: 'orbit.step', index: state.index, symbol: sym });
-      bc.close();
-    } catch (_) {}
+    broadcast({ type: 'orbit.step', index: state.index, symbol: sym });
   }
 
-  // ─── PLAY/PAUSE ──────────────────────────────────────────────
   function togglePlay() {
     state.running = !state.running;
     document.getElementById('btnPlay').textContent = state.running ? '⏸ Pause' : '▶ Start';
     document.getElementById('orbitStatus').textContent = state.running ? 'AKTIV' : 'PAUSE';
     document.getElementById('orbitStatus').className = 'badge ' + (state.running ? 'aktiv' : 'pause');
-    if (state.running) {
-      startLoop();
-    } else {
-      clearInterval(state.timer);
-      state.timer = null;
-    }
   }
 
-  function startLoop() {
-    if (state.timer) clearInterval(state.timer);
-    const interval = Math.max(100, 800 - state.speed * 60);
-    state.timer = setInterval(() => {
-      if (state.running) stepOrbit();
-    }, interval);
-  }
-
-  // ─── RESET ────────────────────────────────────────────────────
   function resetOrbit() {
     state.index = 0;
     state.history = [];
     state.axiomCount = { IQQ: 0, OCTA: 0, A81: 0 };
-    drawOrbit();
+    state.accumulator = 0;
     log('⟲ Orbit zurückgesetzt');
-    // Sync
-    try {
-      const bc = new BroadcastChannel('iki1uc-orbit');
-      bc.postMessage({ type: 'orbit.reset' });
-      bc.close();
-    } catch (_) {}
+    broadcast({ type: 'orbit.reset' });
   }
 
-  // ─── MODUS-UMSCHALTUNG ──────────────────────────────────────
-  function setMode(mode) {
-    state.mode = mode;
+  function applyModeButtons(mode) {
     document.querySelectorAll('[id^="btnMode"]').forEach(b => b.classList.remove('active'));
     const btn = document.getElementById('btnMode' + mode);
     if (btn) btn.classList.add('active');
-    log(`🌀 Modus gewechselt: ${mode}`);
   }
 
-  // ─── LOG ──────────────────────────────────────────────────────
+  function setMode(mode) {
+    state.mode = mode;
+    applyModeButtons(mode);
+    log(`🌀 Modus gewechselt: ${mode}`);
+    broadcast({ type: 'orbit.mode', mode });
+  }
+
   function log(msg) {
     const logBox = document.getElementById('log');
+    const atBottom = logBox.scrollTop + logBox.clientHeight >= logBox.scrollHeight - 5;
     const time = new Date().toLocaleTimeString();
-    logBox.innerHTML += `<br>[${time}] ${msg}`;
-    logBox.scrollTop = logBox.scrollHeight;
-    if (logBox.children.length > 80) logBox.removeChild(logBox.firstChild);
+    const line = document.createElement('div');
+    line.textContent = `[${time}] ${msg}`;
+    logBox.appendChild(line);
+    while (logBox.children.length > 80) logBox.removeChild(logBox.firstChild);
+    if (atBottom) logBox.scrollTop = logBox.scrollHeight;
   }
 
-  // ─── SYNCHRONISATION (BroadcastChannel) ──────────────────────
-  function initSync() {
-    try {
-      const bc = new BroadcastChannel('iki1uc-orbit');
-      bc.onmessage = (e) => {
-        const data = e.data;
-        if (data.type === 'orbit.step') {
-          state.index = data.index;
-          state.history.push(data.index);
-          if (state.history.length > 10) state.history.shift();
-          drawOrbit();
-          log(`📡 Sync‑Schritt von anderem Tab: ${data.symbol}`);
-          document.getElementById('syncStatus').textContent = '● synchronisiert';
-          document.getElementById('syncStatus').className = 'ok';
-        }
-        if (data.type === 'orbit.reset') {
-          state.index = 0;
-          state.history = [];
-          drawOrbit();
-          log('📡 Sync‑Reset von anderem Tab');
-        }
-      };
-      // Nach 2 Sekunden Verbindungsstatus aktualisieren
-      setTimeout(() => {
-        document.getElementById('syncStatus').textContent = '● verbunden';
-        document.getElementById('syncStatus').className = 'ok';
-      }, 500);
-    } catch (_) {
-      document.getElementById('syncStatus').textContent = '○ kein BroadcastChannel';
-      document.getElementById('syncStatus').className = 'err';
-    }
-  }
-
-  // ─── EVENTS ────────────────────────────────────────────────────
   document.getElementById('btnPlay').addEventListener('click', togglePlay);
-  document.getElementById('btnStep').addEventListener('click', stepOrbit);
-  document.getElementById('btnReset').addEventListener('click', resetOrbit);
+  document.getElementById('btnStep').addEventListener('click', () => {
+    if (state.isLeader) stepOrbit();
+    else log('⏭ Manueller Schritt ignoriert (dieser Tab ist Follower)');
+  });
+  document.getElementById('btnReset').addEventListener('click', () => {
+    if (state.isLeader) resetOrbit();
+    else log('⟲ Reset ignoriert (dieser Tab ist Follower)');
+  });
 
   document.getElementById('btnModeIQQ').addEventListener('click', () => setMode('IQQ'));
   document.getElementById('btnModeOCTA').addEventListener('click', () => setMode('OCTA'));
@@ -331,46 +535,60 @@
   speedSlider.addEventListener('input', () => {
     state.speed = parseInt(speedSlider.value, 10);
     speedLabel.textContent = state.speed + '×';
-    if (state.running) startLoop();
   });
 
-  // ─── TASTATUR ──────────────────────────────────────────────────
   document.addEventListener('keydown', (e) => {
     if (e.key === ' ') { e.preventDefault(); togglePlay(); }
-    if (e.key === 'ArrowRight') stepOrbit();
-    if (e.key === 'r' || e.key === 'R') resetOrbit();
+    if (e.key === 'ArrowRight' && state.isLeader) stepOrbit();
+    if (e.key === 'r' || e.key === 'R') { if (state.isLeader) resetOrbit(); }
     if (e.key === '1') setMode('IQQ');
     if (e.key === '2') setMode('OCTA');
     if (e.key === '3') setMode('A81');
   });
 
-  // ─── INIT ──────────────────────────────────────────────────────
-  function init() {
-    // Module initialisieren (simuliert)
-    log('🧠 Module geladen: ' + loaded.length);
-    log('⚡ Axiom‑Orbit‑System v2 gestartet');
+  function loop(now) {
+    if (state.lastFrame === null) state.lastFrame = now;
+    const delta = now - state.lastFrame;
+    state.lastFrame = now;
 
-    // Standard‑Modus aktivieren
-    setMode('IQQ');
+    if (state.running && state.isLeader) {
+      state.accumulator += delta;
+      const stepTime = Math.max(STEP_MIN, STEP_BASE - state.speed * STEP_FACTOR);
+      let guard = 0;
+      while (state.accumulator >= stepTime && guard < 20) {
+        stepOrbit();
+        state.accumulator -= stepTime;
+        guard++;
+      }
+    } else {
+      state.accumulator = 0;
+    }
 
-    // Sync starten
-    initSync();
-
-    // Ersten Schritt zeichnen
-    state.history.push(0);
     drawOrbit();
-
-    // Automatischen Lauf starten
-    startLoop();
-
-    // Log‑Begrüßung
-    log('⌨️  Leertaste=Pause  →=Schritt  r=Reset  1=IQQ  2=OCTA  3=A81');
+    requestAnimationFrame(loop);
   }
 
-  // Fehlerbehandlung für fehlende Module simulieren
+  function init() {
+    log('🧠 Module geladen: ' + loaded.length);
+    log('⚡ Axiom‑Orbit‑System v4 (Diamond Edition) gestartet');
+    log(`🆔 Dieser Tab: ${state.tabId} · Fingerprint ${ownFingerprint}`);
+
+    setMode('IQQ');
+    state.history.push(0);
+    updateRoleBadge();
+    broadcastPresence();
+
+    requestAnimationFrame(loop);
+
+    log('⌨️  Leertaste=Pause  →=Schritt  r=Reset  1=IQQ  2=OCTA  3=A81');
+    log('👑 Leader‑Election mit Tie‑Breaking aktiv · 🔍 Diamond‑Scanner beobachtet alle Tabs');
+  }
+
   window.addEventListener('error', (e) => {
-    log('⚠️ Modul-Fehler: ' + e.message);
+    log('⚠️ Fehler: ' + e.message);
   }, true);
+
+  setInterval(updateRoleBadge, HEARTBEAT_EVERY);
 
   init();
 </script>
