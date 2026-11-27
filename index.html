@@ -1,0 +1,34 @@
+<!doctype html><meta charset=utf-8><title>UFO · 7 Schritte</title>
+<style>body{font:14px monospace;max-width:480px;margin:auto;padding:12px}button{height:48px;width:100%}textarea{width:100%;height:60px}pre{background:#111;color:#eee;padding:8px;overflow:auto}</style>
+<h1>ANOMALIE / UFO · 7 Schritte</h1>
+<p>iki1uc .u.f.o. · 9=3x3 · 81 · 729 · Zeuger nur</p>
+<input id=mode value=ORG><button id=b1>1 NIMM</button><button id=b2>2 SPLIT</button><button id=b3>3 DOPPEL WEG</button><button id=b4>4 ORDNEN</button><button id=b5>5 KOPF</button><button id=b6>6 FUSS</button><button id=b7>7 ZEUGE</button>
+<textarea id=f0 placeholder="Datei 1"></textarea><textarea id=f1 placeholder="Datei 2"></textarea><textarea id=f2 placeholder="Datei 3"></textarea><textarea id=f3 placeholder="PX"></textarea>
+<pre id=log>Bereit.</pre><p id=lc>0 Zeilen</p><pre id=out></pre><button id=dl>DOWNLOAD</button>
+<script>
+const $=id=>document.getElementById(id);
+const NAMEN=["Datei 1","Datei 2","Datei 3","PX"],TAG=["D1","D2","D3","PX"];
+const PRE=["q.","h.","b.","t.","mys."],GRP=["q.","h.","b.","t.","mys.","Rest"];
+const FN=/(^|[^a-z0-9_])(org|reorg|fall|un\.fall|rum\.fall|nu\.fall)($|[^a-z0-9_])/i;
+const LOGKEY="NC.ASSIM.log";
+let logs=[];try{const l=JSON.parse(localStorage.getItem(LOGKEY));if(Array.isArray(l))logs=l;}catch{}
+const pad=n=>String(n).padStart(2,"0"),hms=t=>{const d=new Date(t);return pad(d.getHours())+":"+pad(d.getMinutes())+":"+pad(d.getSeconds())};
+function L(m){logs.push({t:new Date().toISOString(),m});try{localStorage.setItem(LOGKEY,JSON.stringify(logs));}catch{}renderLog();}
+function renderLog(){const s=logs.slice(-200);$("log").textContent=s.map(l=>hms(l.t)+" | "+l.m).join("\n")||"Bereit.";$("log").scrollTop=$("log").scrollHeight;$("lc").textContent=logs.length+" Zeilen";}
+const fnv=s=>{let h=0x811c9dc5;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,0x01000193)>>>0;}return h.toString(16).padStart(8,"0");};
+const dr=n=>n>0?1+((n-1)%9):0;
+const grpOf=t=>{const l=t.toLowerCase(),i=PRE.findIndex(p=>l.startsWith(p));return i<0?5:i;};
+const isFunk=t=>grpOf(t)<5||FN.test(t);
+function download(name,text){const u=URL.createObjectURL(new Blob([text],{type:"text/plain;charset=utf-8"}));const a=document.createElement("a");a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),1000);}
+const fresh=()=>({done:0,fields:[],lines:[],leer:0,unique:[],removed:0,perSrc:[0,0,0,0],ordered:[],mode:"ORG",counts:[0,0,0,0,0,0],head:[],headOk:false,zeuge:"",foot:[],text:"",iq:null,ziel:false,konst:null});
+let A=fresh();
+function s1(){A.fields=NAMEN.map((n,i)=>({name:n,text:$("f"+i).value}));A.done=1;L("1 NIMM · "+A.fields.map((f,i)=>TAG[i]+" "+f.text.length+" Zeichen").join(" · "));}
+function s2(){A.lines=[];A.leer=0;A.fields.forEach((f,i)=>f.text.split(/\r?\n/).forEach(r=>{const t=r.trim();if(t==="")A.leer++;else A.lines.push({t,src:i});}));A.done=2;L("2 SPLIT · "+A.lines.length+" Zeilen · "+A.leer+" leere weg");}
+function s3(){const m=new Map();A.removed=0;A.perSrc=[0,0,0,0];A.lines.forEach(l=>{const u=m.get(l.t);if(u){u.count++;if(!u.srcs.includes(l.src))u.srcs.push(l.src);A.removed++;A.perSrc[l.src]++;}else m.set(l.t,{t:l.t,srcs:[l.src],count:1});});A.unique=[...m.values()];A.done=3;L("3 DOPPEL WEG · "+A.lines.length+" → "+A.unique.length+" · "+A.removed+" Doppelte weg");}
+function s4(){A.mode=$("mode").value;const dec=A.unique.map((u,i)=>({u,i,g:grpOf(u.t)}));dec.sort((a,b)=>(A.mode==="ORG"?a.g-b.g:b.g-a.g)||a.i-b.i);A.ordered=dec.map(d=>d.u);A.counts=[0,0,0,0,0,0];dec.forEach(d=>A.counts[d.g]++);A.done=4;L("4 ORDNEN ("+A.mode+") · "+GRP.map((g,i)=>g+" "+A.counts[i]).join(" · "));}
+function s5(){A.head=["729.729.729","NUR ALS 9 LESEN","999 99 9 99 999","Name ist Funktion"];const nums=A.head.join(" ").match(/\d+/g).map(Number);A.headOk=nums.every(n=>dr(n)===9);A.done=5;L("5 KOPF · "+nums.map(n=>n+"→"+dr(n)).join(" ")+" · "+(A.headOk?"alle = 9":"nicht alle 9"));}
+function s6(){const body=A.head.join("\n")+"\n"+A.ordered.map(u=>u.t).join("\n");A.zeuge=fnv(body);A.foot=["ZEUGE "+A.zeuge+" · "+A.ordered.length+" Zeilen · "+A.removed+" Doppelte weg","HALT = ZIEL"];A.text=body+"\n"+A.foot.join("\n")+"\n";A.done=6;L("6 FUSS · ZEUGE "+A.zeuge+" · HALT = ZIEL");}
+function s7(){const funk=A.ordered.filter(u=>isFunk(u.t)).length;A.iq={zeilen:A.ordered.length,funk:funk,rest:A.ordered.length-funk,zeuge:A.zeuge,kopfOk:A.headOk};A.ziel=A.headOk;A.done=7;$("out").textContent=A.text+"\nIQ: "+JSON.stringify(A.iq);L("7 ZEUGE · IQ "+JSON.stringify(A.iq)+" · ZIEL "+(A.ziel?"JA":"NEIN"));}
+$("b1").onclick=s1;$("b2").onclick=s2;$("b3").onclick=s3;$("b4").onclick=s4;$("b5").onclick=s5;$("b6").onclick=s6;$("b7").onclick=s7;$("dl").onclick=()=>download("ufo-7.txt",A.text||"leer");
+renderLog();
+</script>
