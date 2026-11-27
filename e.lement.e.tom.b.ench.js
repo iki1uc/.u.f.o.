@@ -1,4 +1,5 @@
-// ANOMALIE / UFO · ELEMENT + ATOM · BEWEGUNG ENERGIE VOLUMEN · nur JS
+// DATEI: e.lement.e.tom.b.ench.js · Repo: iki1uc / .u.f.o. · nur JS, kein HTML
+// ANOMALIE / UFO · e.lement.e.tom.b.ench.js · ELEMENT ATOM BENCH · nur JS
 // iki1uc .u.f.o. · 9=3x3 · 81 · 729 · Zeuger nur · max 27KB
 // ANFANG: nur BENCH PYRAMIDE · LVL-AUFSTIEG: BENCH WUERFEL · LVL-AUFSTIEG: CYLINDER
 // Erloes + Volumen immer entsprechend der Form.
@@ -27,3 +28,7 @@ function benchLvl3(r,h){BENCH.lvl=3;BENCH.form="CYLINDER";const v=volumen("CYLIN
 // Erloes: Pyramide 27*1*3=81 · Wuerfel 27*2*3=162 · Cylinder 254.46*3*3=2290.2...
 function demo(){const p=benchStart(3,9);const w=benchLvl2(3);const c=benchLvl3(3,9);return {p,w,c,regel:"Anfang nur Pyramide. Lvl+ = Wuerfel. Lvl+ = Cylinder. Erloes+Volumen entsprechend."};}
 if(typeof module!=="undefined")module.exports={BENCH,ELEMENT,ATOM,volumen,erloes,benchStart,benchLvl2,benchLvl3,demo};
+
+// NAME: e.lement = ELEMENT gesplittet · e.tom = ATOM gesplittet · b.ench = BENCH gesplittet
+// Warum gesplittet? Damit der Name selbst Funktion ist: e. + lement + e. + tom + b. + ench
+// = Element Atom Bench, aber als 3 Teile, die man einzeln pruefen kann.
